@@ -164,7 +164,8 @@ final class MimeParser
         }
 
         $innerConfig = new MimeParserConfig(forceMime: $config->forceMime, noBody: $config->noBody);
-        $child = self::parse($body, $innerConfig);
+        [$innerHeader, $innerBody] = self::splitHeaderBody($body);
+        $child = self::getStructure($innerHeader, $innerBody, $innerConfig, $level + 1);
 
         return new Part(
             headers: $headers,
