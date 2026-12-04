@@ -218,4 +218,28 @@ class MimeParserTest extends TestCase
 
         $this->assertInstanceOf(Part::class, $part);
     }
+
+    public function testNestingLimitRfc822Chain(): void
+    {
+        /* message/rfc822 chains must not reset the nesting counter on
+         * each hop. Without this guard the parser may dive the full chain and exhaust memory. */
+        $depth = 300;
+        $msg = "Subject: innermost\r\n\r\nhi\r\n";
+        for ($i = 0; $i < $depth; $i++) {
+            $msg = "MIME-Version: 1.0\r\nContent-Type: message/rfc822\r\n\r\n" . $msg;
+        }
+
+        $part = MimeParser::parse($msg);
+
+        $levels = 0;
+        $cur = $part;
+        while ($cur->primaryType() === 'message'
+            && $cur->subType() === 'rfc822'
+            && isset($cur->children[0])) {
+            $levels++;
+            $cur = $cur->children[0];
+        }
+
+        $this->assertLessThanOrEqual(MimeParser::NESTING_LIMIT, $levels);
+    }
 }

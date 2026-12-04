@@ -1993,6 +1993,7 @@ class Horde_Mime_Part implements ArrayAccess, Countable, RecursiveIterator, Seri
                 if ($ob->getSubType() == 'rfc822') {
                     $ob[] = self::parseMessage($body, [
                         'forcemime' => true,
+                        'level' => $opts['level'],
                         'no_body' => $opts['no_body'],
                     ]);
                 }

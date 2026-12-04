@@ -1050,4 +1050,22 @@ Test.
         Horde_Mime_Part::$defaultCharset
             = Horde_Mime_Headers::$defaultCharset = 'us-ascii';
     }
+
+    public function testParseMessageRfc822NestingLimit()
+    {
+        /* message/rfc822 chains must not reset the nesting counter on
+         * each hop. Without this guard the parser may dive the full chain and exhaust memory. */
+        $depth = 300;
+        $msg = "Subject: innermost\r\n\r\nhi\r\n";
+        for ($i = 0; $i < $depth; $i++) {
+            $msg = "MIME-Version: 1.0\r\nContent-Type: message/rfc822\r\n\r\n" . $msg;
+        }
+
+        $part = Horde_Mime_Part::parseMessage($msg);
+
+        $this->assertLessThanOrEqual(
+            Horde_Mime_Part::NESTING_LIMIT,
+            iterator_count($part->partIterator())
+        );
+    }
 }
