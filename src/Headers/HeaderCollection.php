@@ -218,6 +218,12 @@ final class HeaderCollection implements IteratorAggregate, Countable
 
                 return $clone;
             }
+            if ($existing instanceof IdentificationMulti) {
+                $clone = clone $this;
+                $clone->headers[$key] = $existing->withValue($value);
+
+                return $clone;
+            }
 
             return $this;
         }
@@ -253,6 +259,10 @@ final class HeaderCollection implements IteratorAggregate, Countable
             return new AddressesMulti($name, [$value]);
         }
 
+        if ($className === IdentificationMulti::class) {
+            return new IdentificationMulti($name, [$value]);
+        }
+
         return new $className($name, $value);
     }
 
@@ -276,7 +286,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
         $result = [];
         foreach ($this->all() as $header) {
             $name = $header->name();
-            if ($header instanceof Received || $header instanceof AddressesMulti || $header instanceof GenericHeader) {
+            if ($header instanceof Received || $header instanceof AddressesMulti || $header instanceof IdentificationMulti || $header instanceof GenericHeader) {
                 $result[$name] = ($header instanceof GenericHeader)
                     ? $header->values()
                     : (method_exists($header, 'values') ? $header->values() : [$header->value()]);

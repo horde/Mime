@@ -34,6 +34,7 @@ final class HeaderRegistry
         ContentType::class,
         DateHeader::class,
         Identification::class,
+        IdentificationMulti::class,
         MessageId::class,
         MimeHeader::class,
         MimeVersion::class,
