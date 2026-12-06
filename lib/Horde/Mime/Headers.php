@@ -283,6 +283,7 @@ class Horde_Mime_Headers implements ArrayAccess, IteratorAggregate, Serializable
                 'Horde_Mime_Headers_ContentTransferEncoding',
                 'Horde_Mime_Headers_Date',
                 'Horde_Mime_Headers_Identification',
+                'Horde_Mime_Headers_IdentificationMulti',
                 'Horde_Mime_Headers_MessageId',
                 'Horde_Mime_Headers_Mime',
                 'Horde_Mime_Headers_MimeVersion',
