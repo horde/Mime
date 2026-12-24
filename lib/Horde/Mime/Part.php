@@ -2108,7 +2108,7 @@ class Horde_Mime_Part implements ArrayAccess, Countable, RecursiveIterator, Seri
             substr(
                 $rawtext,
                 $b_find[$base_pos]['start'],
-                $b_find[$base_pos]['length'] - 1
+                $b_find[$base_pos]['length']
             ),
             $type,
             $id
@@ -2164,7 +2164,10 @@ class Horde_Mime_Part implements ArrayAccess, Countable, RecursiveIterator, Seri
             }
 
             if (isset($out[$i])) {
-                $out[$i]['length'] = $pos - $out[$i]['start'] - 1;
+                /* The line break before the boundary isn't part of the text. */
+                $eol_len = ($text[$pos - 2] == "\r") ? 2 : 1;
+                // Nothing between two boundaries: they share one line break.
+                $out[$i]['length'] = max(0, $pos - $out[$i]['start'] - $eol_len);
             }
 
             if (!is_null($end) && ($end == $i)) {
