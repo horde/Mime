@@ -1003,6 +1003,27 @@ Test.
         );
     }
 
+    public function testNothingBetweenTwoBoundaries()
+    {
+        $msg = "MIME-Version: 1.0\n"
+            . "Content-Type: multipart/mixed; boundary=foo\n"
+            . "\n"
+            . "--foo\n"
+            . "--foo\n"
+            . "Content-Type: text/plain\n"
+            . "\n"
+            . "Text\n"
+            . "--foo--\n";
+
+        $part = Horde_Mime_Part::parseMessage($msg);
+
+        $this->assertCount(2, $part);
+        $this->assertSame('', $part['1']->getContents());
+        $this->assertSame('Text', $part['2']->getContents());
+        $this->assertSame('', Horde_Mime_Part::getRawPartText($msg, 'body', '1'));
+        $this->assertSame('Text', Horde_Mime_Part::getRawPartText($msg, 'body', '2'));
+    }
+
     protected function _getTestPart()
     {
         $part = new Horde_Mime_Part();

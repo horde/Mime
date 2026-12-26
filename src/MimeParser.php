@@ -259,9 +259,7 @@ final class MimeParser
                 $segLength = $textLen - $segStart;
             }
 
-            if ($segLength > 0) {
-                $segments[] = ['start' => $segStart, 'length' => $segLength];
-            }
+            $segments[] = ['start' => $segStart, 'length' => $segLength];
         }
 
         return $segments;
