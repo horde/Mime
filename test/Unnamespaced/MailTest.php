@@ -18,6 +18,7 @@ use Horde_Mail_Transport_Mock;
 use Horde_Mime_Headers;
 use Horde_Mime_Part;
 use Horde_Text_Filter;
+use InvalidArgumentException;
 
 /**
  * Tests for the Horde_Mime_Mail class.
@@ -634,6 +635,39 @@ Mike', $body);
             ])
         );
         $this->assertEquals('quoted-printable', $headers->getHeader('Content-Transfer-Encoding'));
+    }
+
+    /**
+     * SMTP servers without BINARYMIME support refuse lines with more than 998
+     * characters, and an attached message must not be changed.
+     */
+    public function testAttachedMessageWithLongLineIsSentUnchanged()
+    {
+        $message = "Subject: Attached\r\n\r\n" . str_repeat('a', 999) . "\r\nEnd\r\n";
+
+        $mail = new Horde_Mime_Mail([
+            'Subject' => 'My Subject',
+            'body' => 'This is the body',
+            'To' => 'recipient@example.com',
+            'From' => 'sender@example.com',
+        ]);
+        $mail->addPart('message/rfc822', $message);
+
+        $dummy = new Horde_Mail_Transport_Mock([
+            'preSendCallback' => function ($mailer, $recipients, $headers, $body) {
+                if (preg_match('/[^\r\n]{999}/', stream_get_contents($body, -1, 0))) {
+                    throw new InvalidArgumentException('Server does not support binary message data.');
+                }
+            },
+        ]);
+        $mail->send($dummy);
+
+        $sent = Horde_Mime_Part::parseMessage(
+            $dummy->sentMessages[0]['header_text'] . "\n\n" . $dummy->sentMessages[0]['body']
+        );
+        $part = $sent->getPart('2');
+        $this->assertSame('application/octet-stream', $part->getType());
+        $this->assertSame($message, $part->getContents());
     }
 
     // PHP 8.1 str_replace does not tolerate multi-level arrays

@@ -2216,15 +2216,13 @@ class Horde_Mime_Part implements ArrayAccess, Countable, RecursiveIterator, Seri
     }
 
     /**
-     * Rebuilds $part and forces it to be a base64 encoded
-     * application/octet-stream part.
+     * Forces $part to be a base64 encoded application/octet-stream part.
      *
      * @param  Horde_Mime_Part $part   The MIME part.
      */
     protected function _reEncodeMessageAttachment(Horde_Mime_Part $part)
     {
-        $new_part = Horde_Mime_Part::parseMessage($part->getContents());
-        $part->setContents($new_part->getContents(['stream' => true]), ['encoding' => self::ENCODE_BINARY]);
+        $part->setType('application/octet-stream');
         $part->setTransferEncoding('base64', ['send' => true]);
     }
 
