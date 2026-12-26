@@ -182,6 +182,20 @@ class MimeParserTest extends TestCase
         $this->assertStringContainsString('image/png', $raw);
     }
 
+    public function testNothingBetweenTwoBoundaries(): void
+    {
+        $msg = "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=foo\r\n\r\n"
+            . "--foo\r\n--foo\r\nContent-Type: text/plain\r\n\r\nText\r\n--foo--\r\n";
+
+        $part = MimeParser::parse($msg);
+
+        $this->assertCount(2, $part->children);
+        $this->assertSame('', $part->children[0]->body);
+        $this->assertSame('Text', $part->children[1]->body);
+        $this->assertSame('', MimeParser::getRawPartText($msg, 'body', '1'));
+        $this->assertSame('Text', MimeParser::getRawPartText($msg, 'body', '2'));
+    }
+
     public function testParseMessageRfc822Structure(): void
     {
         $part = MimeParser::parse($this->fixture('sample_msg.txt'));
