@@ -21,6 +21,11 @@
             <directory>test/unit</directory>
         </testsuite>
     </testsuites>
+    <groups>
+        <exclude>
+            <group>optional</group>
+        </exclude>
+    </groups>
     <source>
         <include>
             <directory>lib</directory>

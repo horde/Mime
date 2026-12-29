@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author    Ralf Lang <ralf.lang@horde.org>
+ * @category  Horde
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @package   Mime
+ */
 declare(strict_types=1);
 
 namespace Horde\Mime\Test;
@@ -235,5 +246,23 @@ class MessageBuilderTest extends TestCase
 
         $this->assertSame('text/plain', $msg->part->fullType());
         $this->assertSame('', $msg->part->body);
+    }
+
+    public function testHeaderNormalizationIsOptIn(): void
+    {
+        if (!class_exists(\Normalizer::class)) {
+            $this->markTestSkipped('ext-intl is unavailable.');
+        }
+
+        $value = "Cafe\u{0301}";
+        $message = (new MessageBuilder())
+            ->setSubject($value)
+            ->normalizeHeaders()
+            ->build();
+
+        $this->assertSame(
+            \Normalizer::normalize($value, \Normalizer::FORM_C),
+            $message->headers->subject()->value(),
+        );
     }
 }

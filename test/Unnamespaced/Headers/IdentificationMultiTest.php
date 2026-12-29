@@ -1,12 +1,12 @@
 <?php
 
 /**
- * Copyright 2026 The Horde Project (http://www.horde.org/)
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
  *
  * @author     Torben Dannhauer <torben@dannhauer.de>
  * @category   Horde
  * @copyright  2026 The Horde Project
- * @license    http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @license    https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package    Mime
  * @subpackage UnitTests
  */
@@ -26,7 +26,7 @@ use Horde_Mime_Headers_MessageId;
  * @category   Horde
  * @copyright  2026 The Horde Project
  * @internal
- * @license    http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @license    https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package    Mime
  * @subpackage UnitTests
  * @coversNothing

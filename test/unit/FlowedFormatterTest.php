@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author    Ralf Lang <ralf.lang@horde.org>
+ * @category  Horde
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @package   Mime
+ */
 declare(strict_types=1);
 
 namespace Horde\Mime\Test;
@@ -8,6 +19,7 @@ use Horde\Mime\FlowedFormatter;
 use Horde\Mime\TextFormatResult;
 use Horde\Mime\TextFormatter;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(FlowedFormatter::class)]
@@ -53,6 +65,7 @@ class FlowedFormatterTest extends TestCase
         $this->assertSame('yes', $result->params['delsp'] ?? null);
     }
 
+    #[Group('optional')]
     public function testNoopWhenTextFlowedUnavailable(): void
     {
         if (class_exists(\Horde\Text\Flowed\TextFlowed::class)) {

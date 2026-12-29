@@ -1,11 +1,12 @@
 <?php
 
 /**
- * Copyright 2012-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2012-2026 The Horde Project (https://www.horde.org/)
  *
+ * @author    Ralf Lang <ralf.lang@horde.org>
  * @category   Horde
- * @copyright  2012-2016 Horde LLC
- * @license    http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @copyright  2012-2026 The Horde Project
+ * @license    https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package    Mime
  * @subpackage UnitTests
  */
@@ -22,9 +23,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @author     Michael Slusarz <slusarz@horde.org>
  * @category   Horde
- * @copyright  2012-2016 Horde LLC
+ * @copyright  2012-2026 The Horde Project
  * @internal
- * @license    http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @license    https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package    Mime
  * @subpackage UnitTests
  * @coversNothing
