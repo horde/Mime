@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author    Ralf Lang <ralf.lang@horde.org>
+ * @category  Horde
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @package   Mime
+ */
 declare(strict_types=1);
 
 namespace Horde\Mime\Test\Headers;
@@ -11,9 +22,11 @@ use Horde\Mime\Headers\ContentType;
 use Horde\Mime\Headers\DateHeader;
 use Horde\Mime\Headers\GenericHeader;
 use Horde\Mime\Headers\HeaderCollection;
+use Horde\Mime\Headers\HeaderValidationException;
 use Horde\Mime\Headers\MessageId;
 use Horde\Mime\Headers\Received;
 use Horde\Mime\Headers\Subject;
+use Horde\Mime\Rfc6532Mode;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -174,5 +187,87 @@ class HeaderCollectionTest extends TestCase
         $this->assertCount(2, $all);
         $this->assertInstanceOf(Subject::class, $all[0]);
         $this->assertInstanceOf(DateHeader::class, $all[1]);
+    }
+
+    public function testStrictParseAcceptsUtf8AndFolding(): void
+    {
+        $c = HeaderCollection::parseStrict(
+            "Subject: Café\r\n continuation\r\n\r\n",
+        );
+
+        $this->assertSame('Café continuation', $c->subject()->value());
+    }
+
+    public function testStrictParseRejectsInvalidInput(): void
+    {
+        $cases = [
+            "X: \xFF\r\n\r\n",
+            "X-É: value\r\n\r\n",
+            " continuation\r\n\r\n",
+            'X: ' . str_repeat('a', 996) . "\r\n\r\n",
+        ];
+
+        foreach ($cases as $raw) {
+            $this->expectException(HeaderValidationException::class);
+            HeaderCollection::parseStrict($raw);
+        }
+    }
+
+    public function testRfc6532RenderingIsOptIn(): void
+    {
+        $value = str_repeat('a', 1000);
+        $c = (new HeaderCollection())->withRaw('X-Test', $value);
+
+        $this->assertStringContainsString($value, $c->toString());
+        $this->expectException(HeaderValidationException::class);
+        $c->toString(mode: Rfc6532Mode::Enabled);
+    }
+
+    public function testStrictlyValidatesRepeatedStructuredHeaders(): void
+    {
+        $this->expectException(HeaderValidationException::class);
+        HeaderCollection::parseStrict(
+            "Resent-From: not an address\r\n"
+            . "References: <first@example.com> <broken>\r\n\r\n",
+        );
+    }
+
+    public function testStrictlyValidatesReceivedAddressLiterals(): void
+    {
+        $this->expectException(HeaderValidationException::class);
+        HeaderCollection::parseStrict(
+            "Received: from [bad[ ] by mx.example\r\n\r\n",
+        );
+    }
+
+    public function testStrictParsingCanPreserveRawFolding(): void
+    {
+        $c = HeaderCollection::parseStrict(
+            "Subject: first\r\n\tsecond\r\n\r\n",
+            preserveFolding: true,
+        );
+
+        $this->assertSame(
+            "Subject: first\r\n\tsecond",
+            $c->toString(preserveFolding: true),
+        );
+        $this->assertSame(
+            [['Subject: first', "\tsecond"]],
+            $c->rawFieldLines('subject'),
+        );
+    }
+
+    public function testNormalizationDiagnosticsDoNotRewriteValues(): void
+    {
+        if (!class_exists(\Normalizer::class)) {
+            $this->markTestSkipped('ext-intl is unavailable.');
+        }
+
+        $value = "Cafe\u{0301}";
+        $c = (new HeaderCollection())->withRaw('X-Test', $value);
+        $diagnostics = $c->normalizationDiagnostics();
+
+        $this->assertNotEmpty($diagnostics);
+        $this->assertSame($value, $c->get('X-Test')->value());
     }
 }

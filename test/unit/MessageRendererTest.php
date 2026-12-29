@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author    Ralf Lang <ralf.lang@horde.org>
+ * @category  Horde
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @package   Mime
+ */
 declare(strict_types=1);
 
 namespace Horde\Mime\Test;
@@ -13,6 +24,7 @@ use Horde\Mime\Headers\Subject;
 use Horde\Mime\MessageRenderer;
 use Horde\Mime\Part;
 use Horde\Mime\PartBuilder;
+use Horde\Mime\Rfc6532Mode;
 use Horde\Mime\TransferEncoding;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -198,5 +210,20 @@ class MessageRendererTest extends TestCase
         $body = MessageRenderer::renderBody($multipart);
 
         $this->assertStringContainsString('This is a MIME message.', $body);
+    }
+
+    public function testRfc6532RenderingValidatesStructuredHeaders(): void
+    {
+        $part = PartBuilder::text('Part.')->build();
+        $headers = (new HeaderCollection())
+            ->with(new Subject('Subject', 'Café'));
+
+        $output = MessageRenderer::render(
+            $part,
+            $headers,
+            mode: Rfc6532Mode::Enabled,
+        );
+
+        $this->assertStringContainsString("Subject: Café", $output);
     }
 }

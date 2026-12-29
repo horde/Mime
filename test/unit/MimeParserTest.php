@@ -1,11 +1,23 @@
 <?php
 
+/**
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author    Ralf Lang <ralf.lang@horde.org>
+ * @category  Horde
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @package   Mime
+ */
 declare(strict_types=1);
 
 namespace Horde\Mime\Test;
 
 use Horde\Mime\MimeParser;
 use Horde\Mime\MimeParserConfig;
+use Horde\Mime\MimeException;
 use Horde\Mime\Part;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -241,5 +253,38 @@ class MimeParserTest extends TestCase
         }
 
         $this->assertLessThanOrEqual(MimeParser::NESTING_LIMIT, $levels);
+    }
+
+    public function testMessageGlobalIsParsedRecursively(): void
+    {
+        $raw = "MIME-Version: 1.0\r\n"
+            . "Content-Type: message/global\r\n\r\n"
+            . "From: tést@example.com\r\n"
+            . "Subject: intérieur\r\n\r\n"
+            . "body";
+
+        $part = MimeParser::parse(
+            $raw,
+            new MimeParserConfig(strictHeaders: true),
+        );
+
+        $this->assertSame('message/global', $part->fullType());
+        $this->assertSame('intérieur', $part->children[0]->headers->subject()->value());
+        $result = MimeParser::validateStrict($raw);
+        $this->assertTrue($result->requiresSmtpUtf8());
+        $this->assertSame(2, $result->partCount);
+    }
+
+    public function testStrictGlobalRejectsMalformedEmbeddedMessage(): void
+    {
+        $raw = "MIME-Version: 1.0\r\n"
+            . "Content-Type: message/global\r\n\r\n"
+            . "not a message";
+
+        $this->expectException(MimeException::class);
+        MimeParser::parse(
+            $raw,
+            new MimeParserConfig(strictHeaders: true),
+        );
     }
 }
