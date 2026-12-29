@@ -23,6 +23,7 @@ use Horde\Mime\Part;
 use Horde\Mime\PartBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Normalizer;
 
 #[CoversClass(MessageBuilder::class)]
 #[CoversClass(ComposedMessage::class)]
@@ -250,7 +251,7 @@ class MessageBuilderTest extends TestCase
 
     public function testHeaderNormalizationIsOptIn(): void
     {
-        if (!class_exists(\Normalizer::class)) {
+        if (!class_exists(Normalizer::class)) {
             $this->markTestSkipped('ext-intl is unavailable.');
         }
 
@@ -261,7 +262,7 @@ class MessageBuilderTest extends TestCase
             ->build();
 
         $this->assertSame(
-            \Normalizer::normalize($value, \Normalizer::FORM_C),
+            Normalizer::normalize($value, Normalizer::FORM_C),
             $message->headers->subject()->value(),
         );
     }

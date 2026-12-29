@@ -28,6 +28,7 @@ use Horde\Mime\Headers\Received;
 use Horde\Mime\Headers\Subject;
 use Horde\Mime\Rfc6532Mode;
 use PHPUnit\Framework\TestCase;
+use Normalizer;
 
 /**
  * @coversNothing
@@ -259,7 +260,7 @@ class HeaderCollectionTest extends TestCase
 
     public function testNormalizationDiagnosticsDoNotRewriteValues(): void
     {
-        if (!class_exists(\Normalizer::class)) {
+        if (!class_exists(Normalizer::class)) {
             $this->markTestSkipped('ext-intl is unavailable.');
         }
 
