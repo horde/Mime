@@ -1,22 +1,22 @@
 <?php
 
 /**
- * Copyright 1999-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 1999-2026 The Horde Project (https://www.horde.org/)
  *
  * This file contains code adapted from PEAR's PHP_Compat library (v1.6.0a3).
  *   http://pear.php.net/package/PHP_Compat
  * This code was released under the LGPL 2.1
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
- * did not receive this file, see http://www.horde.org/licenses/lgpl21.
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
  *
  * @author    Chuck Hagenbuch <chuck@horde.org>
  * @author    Aidan Lister <aidan@php.net>
  * @author    Michael Slusarz <slusarz@horde.org>
  * @author    Michael Wallner <mike@php.net>
  * @category  Horde
- * @copyright 2004-2007 Aidan Lister <aidan@php.net>, Arpad Ray <arpad@php.net>
- * @license   http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @copyright 2004-2026 Aidan Lister <aidan@php.net>, Arpad Ray <arpad@php.net>
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package   Mime
  */
 

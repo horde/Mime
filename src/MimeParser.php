@@ -1,13 +1,14 @@
 <?php
 
 /**
- * Copyright 2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
- * did not receive this file, see http://www.horde.org/licenses/lgpl21.
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
  *
+ * @author    Ralf Lang <ralf.lang@horde.org>
  * @category  Horde
- * @license   http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package   Mime
  */
 
@@ -45,6 +46,16 @@ final class MimeParser
     }
 
     /**
+     * Strictly validate headers in a message and all embedded MIME parts.
+     *
+     * The exception message identifies the MIME part whose headers failed.
+     */
+    public static function validateStrict(string $text): MimeValidationResult
+    {
+        return self::validatePartHeaders(self::normalizeEol($text), '0', 0);
+    }
+
+    /**
      * Extract raw header or body text of a specific MIME part by ID.
      *
      * @param string $text  Full MIME message.
@@ -76,7 +87,8 @@ final class MimeParser
         $headers = HeaderCollection::parse($headerText);
         $ct = $headers->contentType();
 
-        if ($ct !== null && strtolower($ct->primaryType) === 'message' && strtolower($ct->subType) === 'rfc822') {
+        if ($ct !== null && strtolower($ct->primaryType) === 'message'
+            && in_array(strtolower($ct->subType), ['rfc822', 'global'], true)) {
             return self::getRawPartText($body, $type, $id);
         }
 
@@ -95,7 +107,9 @@ final class MimeParser
         int $level,
         ?string $defaultType = null,
     ): Part {
-        $headers = HeaderCollection::parse($headerText);
+        $headers = $config->strictHeaders
+            ? HeaderCollection::parseStrict($headerText)
+            : HeaderCollection::parse($headerText);
 
         if (!$config->forceMime && !$headers->has('mime-version') && $level === 0) {
             return self::buildLeafPart($headers, $body, $config, 'text/plain');
@@ -109,7 +123,7 @@ final class MimeParser
             return self::parseMultipart($headers, $body, $config, $level, $subType);
         }
 
-        if ($primaryType === 'message' && $subType === 'rfc822') {
+        if ($primaryType === 'message' && in_array($subType, ['rfc822', 'global'], true)) {
             return self::parseMessageRfc822($headers, $body, $config, $level);
         }
 
@@ -143,7 +157,11 @@ final class MimeParser
             $segText = substr($body, $segment['start'], $segment['length']);
             [$segHeader, $segBody] = self::splitHeaderBody($segText);
 
-            $childConfig = new MimeParserConfig(forceMime: true, noBody: $config->noBody);
+            $childConfig = new MimeParserConfig(
+                forceMime: true,
+                noBody: $config->noBody,
+                strictHeaders: $config->strictHeaders,
+            );
             $children[] = self::getStructure($segHeader, $segBody, $childConfig, $level + 1, $defaultType);
         }
 
@@ -163,14 +181,89 @@ final class MimeParser
             return self::buildLeafPart($headers, $body, $config);
         }
 
-        $innerConfig = new MimeParserConfig(forceMime: $config->forceMime, noBody: $config->noBody);
+        $innerConfig = new MimeParserConfig(
+            forceMime: $config->forceMime,
+            noBody: $config->noBody,
+            strictHeaders: $config->strictHeaders,
+        );
+        $encoding = $headers->contentTransferEncoding()?->encoding
+            ?? TransferEncoding::SevenBit;
+        $body = TransferDecoder::decode($body, $encoding);
         [$innerHeader, $innerBody] = self::splitHeaderBody($body);
+        if ($config->strictHeaders && $innerHeader === '') {
+            throw new MimeException('Embedded message has no headers.');
+        }
         $child = self::getStructure($innerHeader, $innerBody, $innerConfig, $level + 1);
 
         return new Part(
             headers: $headers,
             children: [$child],
         );
+    }
+
+    private static function validatePartHeaders(
+        string $text,
+        string $id,
+        int $level,
+    ): MimeValidationResult
+    {
+        if ($level >= self::NESTING_LIMIT) {
+            return new MimeValidationResult(0, false);
+        }
+
+        $headerEnd = self::findHeaderEnd($text);
+        $headerText = substr($text, 0, $headerEnd);
+        $body = ($headerEnd < strlen($text)) ? substr($text, $headerEnd + 2) : '';
+
+        try {
+            $headers = HeaderCollection::parseStrict($headerText);
+        } catch (\Throwable $e) {
+            throw new MimeException(
+                'MIME part ' . $id . ' has invalid headers: ' . $e->getMessage(),
+                0,
+                $e,
+            );
+        }
+
+        $hasUtf8Headers = false;
+        foreach ($headers as $header) {
+            if (preg_match('/[^\x00-\x7F]/', $header->value()) === 1) {
+                $hasUtf8Headers = true;
+                break;
+            }
+        }
+        $result = new MimeValidationResult(1, $hasUtf8Headers);
+
+        $ct = $headers->contentType();
+        if ($ct === null) {
+            return $result;
+        }
+
+        if (strtolower($ct->primaryType) === 'message'
+            && in_array(strtolower($ct->subType), ['rfc822', 'global'], true)) {
+            $encoding = $headers->contentTransferEncoding()?->encoding
+                ?? TransferEncoding::SevenBit;
+            return $result->merge(self::validatePartHeaders(
+                TransferDecoder::decode($body, $encoding),
+                $id . '.0',
+                $level + 1,
+            ));
+        }
+
+        $boundary = $ct->boundary();
+        if ($boundary === null || strtolower($ct->primaryType) !== 'multipart') {
+            return $result;
+        }
+
+        foreach (self::findBoundaries($body, 0, $boundary) as $index => $segment) {
+            $result = $result->merge(self::validatePartHeaders(
+                substr($body, $segment['start'], $segment['length']),
+                $id === '0' ? (string) ($index + 1) : $id . '.' . ($index + 1),
+                $level + 1,
+            ));
+        }
+
+        return $result;
     }
 
     private static function buildLeafPart(
@@ -341,7 +434,8 @@ final class MimeParser
         $headers = HeaderCollection::parse($segHeader);
         $ct = $headers->contentType();
 
-        if ($ct !== null && strtolower($ct->primaryType) === 'message' && strtolower($ct->subType) === 'rfc822') {
+        if ($ct !== null && strtolower($ct->primaryType) === 'message'
+            && in_array(strtolower($ct->subType), ['rfc822', 'global'], true)) {
             return self::getRawPartText($segBody, $type, $remainingId);
         }
 

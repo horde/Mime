@@ -1,13 +1,14 @@
 <?php
 
 /**
- * Copyright 2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
- * did not receive this file, see http://www.horde.org/licenses/lgpl21.
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
  *
+ * @author    Ralf Lang <ralf.lang@horde.org>
  * @category  Horde
- * @license   http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package   Mime
  */
 
@@ -25,7 +26,7 @@ use Horde\Mime\Headers\MimeVersion;
 /**
  * Serializes an immutable Part tree to RFC 2822/2045 format.
  *
- * This class handles rendering only — it never calls a Transport.
+ * This class handles rendering only.
  * The caller is responsible for passing the rendered output to a
  * Mail Transport.
  */
@@ -42,31 +43,39 @@ final class MessageRenderer
         HeaderCollection $messageHeaders,
         string $eol = self::RFC_EOL,
         int $encodingMask = EncodingDetector::ALLOW_7BIT,
+        Rfc6532Mode $mode = Rfc6532Mode::Legacy,
     ): string {
-        $headers = self::renderHeaders($part, $messageHeaders, $eol, $encodingMask);
-        $body = self::renderBody($part, $eol, $encodingMask);
+        $headers = self::renderHeaders($part, $messageHeaders, $eol, $encodingMask, $mode);
+        $body = self::renderBody($part, $eol, $encodingMask, $mode);
 
         return $headers . $eol . $body;
     }
 
     /**
-     * Render only the MIME body (no message-level headers).
+     * Render only the MIME body. No message level headers.
      * This is what gets passed to a Transport's $body parameter.
      */
     public static function renderBody(
         Part $part,
         string $eol = self::RFC_EOL,
         int $encodingMask = EncodingDetector::ALLOW_7BIT,
+        Rfc6532Mode $mode = Rfc6532Mode::Legacy,
     ): string {
+        if ($part->primaryType() === 'message'
+            && in_array($part->subType(), ['rfc822', 'global'], true)
+            && isset($part->children[0])) {
+            return self::renderEmbeddedMessageBody($part, $eol, $encodingMask, $mode);
+        }
+
         if ($part->isMultipart()) {
-            return self::renderMultipartBody($part, $eol, $encodingMask);
+            return self::renderMultipartBody($part, $eol, $encodingMask, $mode);
         }
 
         return self::renderLeafBody($part, $eol, $encodingMask);
     }
 
     /**
-     * Render message-level headers as a string.
+     * Render message level headers as a string.
      * Ensures MIME-Version and Content-Type are present.
      */
     public static function renderHeaders(
@@ -74,10 +83,11 @@ final class MessageRenderer
         HeaderCollection $messageHeaders,
         string $eol = self::RFC_EOL,
         int $encodingMask = EncodingDetector::ALLOW_7BIT,
+        Rfc6532Mode $mode = Rfc6532Mode::Legacy,
     ): string {
         $headers = self::prepareMessageHeaders($part, $messageHeaders, $encodingMask);
 
-        return $headers->toString($eol) . $eol;
+        return $headers->toString($eol, $mode) . $eol;
     }
 
     /**
@@ -96,8 +106,8 @@ final class MessageRenderer
     }
 
     /**
-     * Prepare message-level headers: add MIME-Version, Content-Type from
-     * root Part, and Content-Transfer-Encoding for leaf roots.
+     * Prepare message level headers: Add MIME-Version and Content-Type from
+     * root Part and Content-Transfer-Encoding for leaf roots.
      */
     private static function prepareMessageHeaders(
         Part $part,
@@ -134,6 +144,7 @@ final class MessageRenderer
         Part $part,
         string $eol,
         int $encodingMask,
+        Rfc6532Mode $mode,
     ): string {
         $boundary = $part->boundary();
         if ($boundary === null) {
@@ -144,7 +155,7 @@ final class MessageRenderer
 
         foreach ($part->children as $child) {
             $output .= $eol . '--' . $boundary . $eol;
-            $output .= self::renderPart($child, $eol, $encodingMask);
+            $output .= self::renderPart($child, $eol, $encodingMask, $mode);
         }
 
         $output .= $eol . '--' . $boundary . '--' . $eol;
@@ -172,12 +183,20 @@ final class MessageRenderer
         Part $part,
         string $eol,
         int $encodingMask,
+        Rfc6532Mode $mode,
     ): string {
         $headers = $part->headers;
 
+        if ($part->primaryType() === 'message'
+            && in_array($part->subType(), ['rfc822', 'global'], true)
+            && isset($part->children[0])) {
+            return $headers->toString($eol, $mode) . $eol . $eol
+                . self::renderEmbeddedMessageBody($part, $eol, $encodingMask, $mode);
+        }
+
         if ($part->isMultipart()) {
-            $headerStr = $headers->toString($eol);
-            $body = self::renderMultipartBody($part, $eol, $encodingMask);
+            $headerStr = $headers->toString($eol, $mode);
+            $body = self::renderMultipartBody($part, $eol, $encodingMask, $mode);
 
             return $headerStr . $eol . $eol . $body;
         }
@@ -188,17 +207,30 @@ final class MessageRenderer
             new ContentTransferEncoding('Content-Transfer-Encoding', $encoding->value),
         );
 
-        $headerStr = $headers->toString($eol);
+        $headerStr = $headers->toString($eol, $mode);
         $body = TransferEncoder::encode($part->bodyString(), $encoding, $eol);
 
         return $headerStr . $eol . $eol . $body;
+    }
+
+    private static function renderEmbeddedMessageBody(
+        Part $part,
+        string $eol,
+        int $encodingMask,
+        Rfc6532Mode $mode,
+    ): string {
+        $embedded = self::renderPart($part->children[0], $eol, $encodingMask, $mode);
+        $encoding = $part->headers->contentTransferEncoding()?->encoding
+            ?? TransferEncoding::SevenBit;
+
+        return TransferEncoder::encode($embedded, $encoding, $eol);
     }
 
     /**
      * Determine the transfer encoding for a Part.
      *
      * If the Part has an explicit Content-Transfer-Encoding header, use it.
-     * Otherwise, detect from body content and recommend based on constraints.
+     * Otherwise detect from body content and recommend based on constraints.
      */
     private static function resolveEncoding(
         Part $part,
