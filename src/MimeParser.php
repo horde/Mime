@@ -18,6 +18,7 @@ namespace Horde\Mime;
 
 use Horde\Mime\Encoding\TransferDecoder;
 use Horde\Mime\Headers\HeaderCollection;
+use Throwable;
 
 /**
  * Parses raw RFC 2822/2045 message text into an immutable Part tree.
@@ -106,6 +107,7 @@ final class MimeParser
         MimeParserConfig $config,
         int $level,
         ?string $defaultType = null,
+        int $reportLevel = 0,
     ): Part {
         $headers = $config->strictHeaders
             ? HeaderCollection::parseStrict($headerText)
@@ -118,13 +120,32 @@ final class MimeParser
         $ct = $headers->contentType();
         $primaryType = $ct !== null ? strtolower($ct->primaryType) : 'text';
         $subType = $ct !== null ? strtolower($ct->subType) : 'plain';
+        $isReport = $primaryType === 'multipart' && $subType === 'report';
+
+        if ($config->reportValidation === ReportValidationMode::Strict
+            && $primaryType === 'message'
+            && $subType === 'global-headers'
+            && $ct?->charset() !== null) {
+            throw new MimeException('The charset parameter MUST NOT be specified for the message/global-headers media type.');
+        }
+
+        if ($isReport && $reportLevel >= $config->maxReportNestingLevel) {
+            return self::buildLeafPart($headers, $body, $config);
+        }
 
         if ($primaryType === 'multipart') {
-            return self::parseMultipart($headers, $body, $config, $level, $subType);
+            return self::parseMultipart(
+                $headers,
+                $body,
+                $config,
+                $level,
+                $subType,
+                $isReport ? $reportLevel + 1 : $reportLevel,
+            );
         }
 
         if ($primaryType === 'message' && in_array($subType, ['rfc822', 'global'], true)) {
-            return self::parseMessageRfc822($headers, $body, $config, $level);
+            return self::parseMessageRfc822($headers, $body, $config, $level, $reportLevel);
         }
 
         return self::buildLeafPart($headers, $body, $config, $defaultType);
@@ -136,6 +157,7 @@ final class MimeParser
         MimeParserConfig $config,
         int $level,
         string $subType,
+        int $reportLevel,
     ): Part {
         $ct = $headers->contentType();
         $boundary = $ct?->boundary();
@@ -144,7 +166,7 @@ final class MimeParser
             return self::buildLeafPart($headers, $body, $config);
         }
 
-        if ($level >= self::NESTING_LIMIT) {
+        if ($level >= $config->maxNestingLevel) {
             return self::buildLeafPart($headers, $body, $config);
         }
 
@@ -161,14 +183,31 @@ final class MimeParser
                 forceMime: true,
                 noBody: $config->noBody,
                 strictHeaders: $config->strictHeaders,
+                reportValidation: $config->reportValidation,
+                maxNestingLevel: $config->maxNestingLevel,
+                maxReportNestingLevel: $config->maxReportNestingLevel,
+                maxDecodedTransferSize: $config->maxDecodedTransferSize,
             );
-            $children[] = self::getStructure($segHeader, $segBody, $childConfig, $level + 1, $defaultType);
+            $children[] = self::getStructure(
+                $segHeader,
+                $segBody,
+                $childConfig,
+                $level + 1,
+                $defaultType,
+                $reportLevel,
+            );
         }
 
-        return new Part(
+        $part = new Part(
             headers: $headers,
             children: $children,
         );
+        if ($config->reportValidation === ReportValidationMode::Strict
+            && $part->fullType() === 'multipart/report') {
+            (new MultipartReportValidator())->validate($part);
+        }
+
+        return $part;
     }
 
     private static function parseMessageRfc822(
@@ -176,8 +215,9 @@ final class MimeParser
         string $body,
         MimeParserConfig $config,
         int $level,
+        int $reportLevel,
     ): Part {
-        if ($level >= self::NESTING_LIMIT) {
+        if ($level >= $config->maxNestingLevel) {
             return self::buildLeafPart($headers, $body, $config);
         }
 
@@ -185,15 +225,26 @@ final class MimeParser
             forceMime: $config->forceMime,
             noBody: $config->noBody,
             strictHeaders: $config->strictHeaders,
+            reportValidation: $config->reportValidation,
+            maxNestingLevel: $config->maxNestingLevel,
+            maxReportNestingLevel: $config->maxReportNestingLevel,
+            maxDecodedTransferSize: $config->maxDecodedTransferSize,
         );
         $encoding = $headers->contentTransferEncoding()?->encoding
             ?? TransferEncoding::SevenBit;
         $body = TransferDecoder::decode($body, $encoding);
+        self::assertDecodedSize($body, $config);
         [$innerHeader, $innerBody] = self::splitHeaderBody($body);
         if ($config->strictHeaders && $innerHeader === '') {
             throw new MimeException('Embedded message has no headers.');
         }
-        $child = self::getStructure($innerHeader, $innerBody, $innerConfig, $level + 1);
+        $child = self::getStructure(
+            $innerHeader,
+            $innerBody,
+            $innerConfig,
+            $level + 1,
+            reportLevel: $reportLevel,
+        );
 
         return new Part(
             headers: $headers,
@@ -205,8 +256,7 @@ final class MimeParser
         string $text,
         string $id,
         int $level,
-    ): MimeValidationResult
-    {
+    ): MimeValidationResult {
         if ($level >= self::NESTING_LIMIT) {
             return new MimeValidationResult(0, false);
         }
@@ -217,7 +267,7 @@ final class MimeParser
 
         try {
             $headers = HeaderCollection::parseStrict($headerText);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             throw new MimeException(
                 'MIME part ' . $id . ' has invalid headers: ' . $e->getMessage(),
                 0,
@@ -277,6 +327,7 @@ final class MimeParser
         }
 
         if ($config->noBody) {
+            self::assertDecodedSize($body, $config);
             return new Part(
                 headers: $headers,
                 sizeHint: strlen($body),
@@ -286,11 +337,19 @@ final class MimeParser
         $cte = $headers->contentTransferEncoding();
         $encoding = $cte !== null ? $cte->encoding : TransferEncoding::SevenBit;
         $decoded = TransferDecoder::decode($body, $encoding);
+        self::assertDecodedSize($decoded, $config);
 
         return new Part(
             headers: $headers,
             body: $decoded,
         );
+    }
+
+    private static function assertDecodedSize(string $body, MimeParserConfig $config): void
+    {
+        if (strlen($body) > $config->maxDecodedTransferSize) {
+            throw new MimeException('Decoded MIME transfer size limit exceeded.');
+        }
     }
 
     /**

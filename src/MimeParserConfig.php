@@ -16,6 +16,8 @@ declare(strict_types=1);
 
 namespace Horde\Mime;
 
+use ValueError;
+
 /**
  * Configuration DTO for the MIME parser.
  */
@@ -28,5 +30,20 @@ final readonly class MimeParserConfig
         public bool $noBody = false,
         /** Apply strict RFC 6532 header validation while parsing. */
         public bool $strictHeaders = false,
-    ) {}
+        /** Apply strict multipart/report validation while parsing. */
+        public ReportValidationMode $reportValidation = ReportValidationMode::Lax,
+        /** Maximum nested MIME/message depth. */
+        public int $maxNestingLevel = MimeParser::NESTING_LIMIT,
+        /** Maximum nested multipart/report depth. */
+        public int $maxReportNestingLevel = 10,
+        /** Maximum decoded body size loaded for one MIME part. */
+        public int $maxDecodedTransferSize = 10_485_760,
+    ) {
+        if ($this->maxNestingLevel < 1
+            || $this->maxReportNestingLevel < 1
+            || $this->maxDecodedTransferSize < 1
+        ) {
+            throw new ValueError('MIME parser limits must be positive.');
+        }
+    }
 }

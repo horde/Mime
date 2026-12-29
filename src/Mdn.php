@@ -30,15 +30,15 @@ use Horde\Mime\Headers\UserAgent;
  * Builds MDN Part trees — does NOT send them.
  * Caller is responsible for rendering and dispatching via Transport.
  */
-final class Mdn
+class Mdn
 {
     public const MDN_HEADER = 'Disposition-Notification-To';
 
-    private TextFormatter $textFormatter;
+    protected TextFormatter $textFormatter;
 
     public function __construct(
-        private readonly HeaderCollection $originalHeaders,
-        private readonly ?string $originalBody = null,
+        protected readonly HeaderCollection $originalHeaders,
+        protected readonly ?string $originalBody = null,
         ?TextFormatter $textFormatter = null,
     ) {
         $this->textFormatter = $textFormatter ?? new FlowedFormatter();
@@ -161,12 +161,12 @@ final class Mdn
             ->build();
 
         $part2 = (new PartBuilder())
-            ->setContentType('message/disposition-notification')
+            ->setContentType($this->machineContentType())
             ->setBody($machineText)
             ->build();
 
         $part3 = (new PartBuilder())
-            ->setContentType('message/rfc822')
+            ->setContentType($this->originalContentType())
             ->setBody($originalText)
             ->build();
 
@@ -207,7 +207,7 @@ final class Mdn
         );
     }
 
-    private function buildMachineText(
+    protected function buildMachineText(
         bool $manualAction,
         bool $manualSending,
         string $type,
@@ -222,11 +222,13 @@ final class Mdn
 
         $origRecip = $this->originalHeaders->get('original-recipient');
         if ($origRecip !== null) {
-            $lines[] = 'Original-Recipient: rfc822;' . $origRecip->value();
+            $lines[] = 'Original-Recipient: '
+                . $this->machineAddressType() . ';' . $origRecip->value();
         }
 
         if ($fromAddr !== null) {
-            $lines[] = 'Final-Recipient: rfc822;' . $fromAddr;
+            $lines[] = 'Final-Recipient: '
+                . $this->machineAddressType() . ';' . $fromAddr;
         }
 
         $msgId = $this->originalHeaders->get('message-id');
@@ -245,11 +247,37 @@ final class Mdn
         }
         $lines[] = 'Disposition: ' . $disposition;
 
-        if (in_array('error', $modifiers, true) && isset($errors['error'])) {
-            $lines[] = 'Error: ' . $errors['error'];
+        foreach (['failure' => 'Failure', 'error' => 'Error', 'warning' => 'Warning'] as $key => $field) {
+            if (!in_array($key, $modifiers, true) || !isset($errors[$key])) {
+                continue;
+            }
+            $values = is_array($errors[$key]) ? $errors[$key] : [$errors[$key]];
+            foreach ($values as $value) {
+                $lines[] = $field . ': ' . $this->machineTextValue((string) $value);
+            }
         }
 
         return implode("\r\n", $lines) . "\r\n";
+    }
+
+    protected function machineContentType(): string
+    {
+        return 'message/disposition-notification';
+    }
+
+    protected function originalContentType(): string
+    {
+        return 'message/rfc822';
+    }
+
+    protected function machineAddressType(): string
+    {
+        return 'rfc822';
+    }
+
+    protected function machineTextValue(string $value): string
+    {
+        return $value;
     }
 
     private function buildOriginalPart(): string

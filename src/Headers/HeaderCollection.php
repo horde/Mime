@@ -25,6 +25,8 @@ use Horde\Mime\Rfc6532Mode;
 use Horde\Mime\TransferEncoding;
 use IteratorAggregate;
 use Traversable;
+use Normalizer;
+use Throwable;
 
 final class HeaderCollection implements IteratorAggregate, Countable
 {
@@ -214,8 +216,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
         string $raw,
         ?HeaderRegistry $registry = null,
         bool $preserveFolding = false,
-    ): self
-    {
+    ): self {
         $registry ??= new HeaderRegistry();
         $collection = new self($registry);
         $lines = self::strictLines($raw);
@@ -329,7 +330,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
      */
     public function normalizationDiagnostics(): array
     {
-        if (!class_exists(\Normalizer::class)) {
+        if (!class_exists(Normalizer::class)) {
             return [];
         }
 
@@ -346,10 +347,10 @@ final class HeaderCollection implements IteratorAggregate, Countable
 
             foreach ($values as $value) {
                 foreach ([
-                    'NFC' => \Normalizer::FORM_C,
-                    'NFKC' => \Normalizer::FORM_KC,
+                    'NFC' => Normalizer::FORM_C,
+                    'NFKC' => Normalizer::FORM_KC,
                 ] as $form => $normalizerForm) {
-                    $normalized = \Normalizer::normalize($value, $normalizerForm);
+                    $normalized = Normalizer::normalize($value, $normalizerForm);
                     if ($normalized !== false && $normalized !== $value) {
                         $diagnostics[] = new HeaderNormalizationDiagnostic(
                             $header->name(),
@@ -374,7 +375,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
      */
     public function withNfcNormalized(): self
     {
-        if (!class_exists(\Normalizer::class)) {
+        if (!class_exists(Normalizer::class)) {
             return $this;
         }
 
@@ -493,7 +494,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
             return $collection->addParsedHeader($name, $value);
         } catch (HeaderValidationException $e) {
             throw $e;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             throw new HeaderValidationException(
                 'Invalid ' . $name . ' header: ' . $e->getMessage(),
                 $name,
@@ -507,8 +508,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
         string $eol = "\r\n",
         Rfc6532Mode $mode = Rfc6532Mode::Legacy,
         bool $preserveFolding = false,
-    ): string
-    {
+    ): string {
         $lines = [];
         foreach ($this->all() as $header) {
             if ($preserveFolding && isset($this->rawLines[strtolower($header->name())])) {
@@ -559,7 +559,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
 
     private static function normalizeNfc(string $value): string
     {
-        $normalized = \Normalizer::normalize($value, \Normalizer::FORM_C);
+        $normalized = Normalizer::normalize($value, Normalizer::FORM_C);
 
         return $normalized === false ? $value : $normalized;
     }
@@ -703,7 +703,7 @@ final class HeaderCollection implements IteratorAggregate, Countable
                 $value,
                 new Rfc822ParserConfig(validation: ValidationMode::Eai),
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             throw new HeaderValidationException(
                 'Invalid address header: ' . $e->getMessage(),
                 $field,

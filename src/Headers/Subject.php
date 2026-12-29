@@ -36,8 +36,7 @@ final readonly class Subject implements HeaderElement
     public function sendEncode(
         string $charset = 'UTF-8',
         Rfc6532Mode $mode = Rfc6532Mode::Legacy,
-    ): array
-    {
+    ): array {
         if ($mode === Rfc6532Mode::Enabled
             && preg_match('//u', $this->headerValue)
             && preg_match('/[^\x00-\x7F]/', $this->headerValue)) {
