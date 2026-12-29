@@ -1,20 +1,20 @@
 <?php
 
 /**
- * Copyright 2014-2026 Horde LLC (http://www.horde.org/)
+ * Copyright 2014-2026 The Horde Project (https://www.horde.org/)
  *
  * Decoding parsing code adapted from rfc822-parser.c (Dovecot 2.2.13)
  *   Original code released under LGPL-2.1
- *   Copyright (c) 2002-2014 Timo Sirainen <tss@iki.fi>
+ *   Copyright (c) 2002-2026 Timo Sirainen <tss@iki.fi>
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
- * did not receive this file, see http://www.horde.org/licenses/lgpl21.
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
  *
  * @author    Timo Sirainen <tss@iki.fi>
  * @author    Michael Slusarz <slusarz@horde.org>
  * @category  Horde
- * @copyright 2002-2015 Timo Sirainen
- * @license   http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @copyright 2002-2026 Timo Sirainen
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package   Mime
  */
 

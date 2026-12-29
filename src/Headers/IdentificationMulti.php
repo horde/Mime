@@ -1,15 +1,15 @@
 <?php
 
 /**
- * Copyright 2026 The Horde Project (http://www.horde.org/)
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
  *
  * See the enclosed file LICENSE for license information (LGPL). If you
- * did not receive this file, see http://www.horde.org/licenses/lgpl21.
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
  *
  * @author    Torben Dannhauer <torben@dannhauer.de>
  * @category  Horde
  * @copyright 2026 The Horde Project
- * @license   http://www.horde.org/licenses/lgpl21 LGPL 2.1
+ * @license   https://www.horde.org/licenses/lgpl21 LGPL 2.1
  * @package   Mime
  */
 
