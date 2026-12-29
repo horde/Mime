@@ -61,6 +61,8 @@ final class MessageRenderer
         int $encodingMask = EncodingDetector::ALLOW_7BIT,
         Rfc6532Mode $mode = Rfc6532Mode::Legacy,
     ): string {
+        (new MultipartReportValidator())->validatePart($part);
+
         if ($part->primaryType() === 'message'
             && in_array($part->subType(), ['rfc822', 'global'], true)
             && isset($part->children[0])) {
@@ -194,6 +196,8 @@ final class MessageRenderer
                 . self::renderEmbeddedMessageBody($part, $eol, $encodingMask, $mode);
         }
 
+        (new MultipartReportValidator())->validatePart($part);
+
         if ($part->isMultipart()) {
             $headerStr = $headers->toString($eol, $mode);
             $body = self::renderMultipartBody($part, $eol, $encodingMask, $mode);
@@ -220,8 +224,14 @@ final class MessageRenderer
         Rfc6532Mode $mode,
     ): string {
         $embedded = self::renderPart($part->children[0], $eol, $encodingMask, $mode);
-        $encoding = $part->headers->contentTransferEncoding()?->encoding
-            ?? TransferEncoding::SevenBit;
+        $encoding = $part->headers->contentTransferEncoding()?->encoding;
+        if ($encoding === null) {
+            $encoding = EncodingDetector::recommend(
+                EncodingDetector::detect($embedded),
+                'message',
+                $encodingMask,
+            );
+        }
 
         return TransferEncoder::encode($embedded, $encoding, $eol);
     }
